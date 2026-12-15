@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply Chain &amp; French Wordle</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background-color: #eef3f8;
+            color: #102a43;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .top-nav {
+            width: 100%;
+            max-width: 540px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+        }
+
+        .top-nav a {
+            color: #0b4f6c;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .top-nav a:hover {
+            text-decoration: underline;
+        }
+
+        .app-card {
+            width: 100%;
+            max-width: 540px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 6px 20px rgba(16, 42, 67, 0.08);
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 1.6rem;
+        }
+
+        .subtitle {
+            margin: 0 0 18px;
+            color: #486581;
+            font-size: 0.95rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        select, button, input {
+            font-family: inherit;
+            font-size: 0.95rem;
+            border-radius: 8px;
+        }
+
+        select, input {
+            padding: 9px 12px;
+            border: 1px solid #bcccdc;
+        }
+
+        input {
+            flex: 1;
+            min-width: 140px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+
+        button {
+            padding: 9px 14px;
+            border: none;
+            background-color: #0b4f6c;
+            color: #ffffff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #083b52;
+        }
+
+        button.secondary {
+            background-color: #d9e2ec;
+            color: #102a43;
+        }
+
+        button.secondary:hover {
+            background-color: #bcccdc;
+        }
+
+        .status-bar {
+            min-height: 24px;
+            margin-bottom: 14px;
+            font-weight: 600;
+            color: #0b4f6c;
+        }
+
+        .board {
+            display: grid;
+            grid-template-rows: repeat(6, 52px);
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 52px);
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tile {
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            background-color: #ffffff;
+            color: #102a43;
+        }
+
+        .tile.correct {
+            background-color: #2e7d32;
+            border-color: #2e7d32;
+            color: #ffffff;
+        }
+
+        .tile.present {
+            background-color: #d9822b;
+            border-color: #d9822b;
+            color: #ffffff;
+        }
+
+        .tile.absent {
+            background-color: #627d98;
+            border-color: #627d98;
+            color: #ffffff;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+            font-size: 0.9rem;
+            color: #486581;
+        }
+    </style>
+</head>
+<body>
+    <div class="top-nav">
+        <a href="scratch.html">&larr; Back to Scratch Page</a>
+        <a href="index.html">Professional Home</a>
+    </div>
+
+    <div class="app-card">
+        <h1>Cargo &amp; Francophone Wordle</h1>
+        <p class="subtitle">Guess the 5-letter supply chain or French logistics term in 6 tries.</p>
+
+        <div class="controls">
+            <select id="categorySelect" aria-label="Word category">
+                <option value="supply">Supply Chain (EN)</option>
+                <option value="french">Logistics &amp; Trade (FR)</option>
+            </select>
+            <button type="button" class="secondary" id="newGameBtn">New Word</button>
+        </div>
+
+        <form class="controls" id="guessForm">
+            <input type="text" id="guessInput" maxlength="5" minlength="5" placeholder="5 LETTERS" autocomplete="off" required>
+            <button type="submit">Submit Guess</button>
+        </form>
+
+        <div class="status-bar" id="statusMessage">Enter a 5-letter word to begin.</div>
+
+        <div class="board" id="board" aria-label="Wordle game board"></div>
+
+        <div class="stats">
+            <span>Guesses Used: <strong id="guessCount">0</strong> / 6</span>
+            <span>Streak: <strong id="streakCount">0</strong></span>
+        </div>
+    </div>
+
+    <script>
+        const WORD_BANKS = {
+            supply: ["PORTS", "FREIT", "STOCK", "TRACK", "CARGO", "BATCH", "SCALE", "TRANS"],
+            french: ["PORTU", "STOCK", "LIVRE", "ROUTE", "VALEU", "CHAINE"]
+        };
+        // Clean 5-letter words for playability:
+        const CLEAN_BANKS = {
+            supply: ["PORTS", "STOCK", "TRACK", "CARGO", "BATCH", "SCALE", "FLEET", "SHIPS"],
+            french: ["STOCK", "LIVRE", "ROUTE", "TRAIN", "COLIS", "VENTE"]
+        };
+
+        const MAX_GUESSES = 6;
+        let secretWord = "";
+        let currentRow = 0;
+        let streak = 0;
+        let gameOver = false;
+
+        const boardEl = document.getElementById("board");
+        const guessForm = document.getElementById("guessForm");
+        const guessInput = document.getElementById("guessInput");
+        const statusEl = document.getElementById("statusMessage");
+        const guessCountEl = document.getElementById("guessCount");
+        const streakCountEl = document.getElementById("streakCount");
+        const categorySelect = document.getElementById("categorySelect");
+        const newGameBtn = document.getElementById("newGameBtn");
+
+        function buildBoard() {
+            boardEl.innerHTML = "";
+            for (let r = 0; r < MAX_GUESSES; r++) {
+                const rowDiv = document.createElement("div");
+                rowDiv.className = "row";
+                for (let c = 0; c < 5; c++) {
+                    const tileDiv = document.createElement("div");
+                    tileDiv.className = "tile";
+                    tileDiv.id = `tile-${r}-${c}`;
+                    rowDiv.appendChild(tileDiv);
+                }
+                boardEl.appendChild(rowDiv);
+            }
+        }
+
+        function startNewGame() {
+            const bank = CLEAN_BANKS[categorySelect.value] || CLEAN_BANKS.supply;
+            secretWord = bank[Math.floor(Math.random() * bank.length)].toUpperCase();
+            currentRow = 0;
+            gameOver = false;
+            guessCountEl.textContent = "0";
+            statusEl.textContent = categorySelect.value === "french"
+                ? "Mode Français: Devinez le mot de 5 lettres !"
+                : "Supply Chain Mode: Guess the 5-letter term!";
+            guessInput.value = "";
+            guessInput.disabled = false;
+            guessInput.focus();
+            buildBoard();
+        }
+
+        // Handles duplicate letters cleanly: exact green matches first, then remaining yellow matches
+        function scoreGuess(guess, target) {
+            const result = Array(5).fill("absent");
+            const remainingCounts = {};
+
+            for (let i = 0; i < 5; i++) {
+                if (guess[i] === target[i]) {
+                    result[i] = "correct";
+                } else {
+                    remainingCounts[target[i]] = (remainingCounts[target[i]] || 0) + 1;
+                }
+            }
+
+            for (let i = 0; i < 5; i++) {
+                if (result[i] !== "correct" && remainingCounts[guess[i]] > 0) {
+                    result[i] = "present";
+                    remainingCounts[guess[i]] -= 1;
+                }
+            }
+
+            return result;
+        }
+
+        guessForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+            if (gameOver) return;
+
+            const guess = guessInput.value.trim().toUpperCase();
+            if (!/^[A-Z]{5}$/.test(guess)) {
+                statusEl.textContent = "Please enter exactly 5 letters (A–Z).";
+                return;
+            }
+
+            const statuses = scoreGuess(guess, secretWord);
+
+            for (let col = 0; col < 5; col++) {
+                const tile = document.getElementById(`tile-${currentRow}-${col}`);
+                tile.textContent = guess[col];
+                tile.classList.add(statuses[col]);
+            }
+
+            currentRow += 1;
+            guessCountEl.textContent = String(currentRow);
+            guessInput.value = "";
+
+            if (guess === secretWord) {
+                streak += 1;
+                streakCountEl.textContent = String(streak);
+                statusEl.textContent = `Delivered! You solved ${secretWord} in ${currentRow} guess(es).`;
+                gameOver = true;
+                guessInput.disabled = true;
+                return;
+            }
+
+            if (currentRow >= MAX_GUESSES) {
+                streak = 0;
+                streakCountEl.textContent = "0";
+                statusEl.textContent = `Out of guesses! The word was ${secretWord}.`;
+                gameOver = true;
+                guessInput.disabled = true;
+                return;
+            }
+
+            statusEl.textContent = `Green = right spot, Amber = right letter/wrong spot (${MAX_GUESSES - currentRow} left).`;
+        });
+
+        categorySelect.addEventListener("change", startNewGame);
+        newGameBtn.addEventListener("click", startNewGame);
+
+        startNewGame();
+    </script>
+</body>
+</html>
